@@ -9,7 +9,7 @@ export default async function UsersPage() {
         <p className="eyebrow">Security administration</p>
         <h1 className="mt-1 font-display text-2xl font-semibold text-ink-900">User access</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Invite authorised users, assign least-privilege roles and revoke access immediately.
+          Invite authorised users, assign departments for managers, and keep leave-value figures limited to Administrator and CFO / Finance.
         </p>
       </header>
       <UserAccessManager currentUserId={user.id} />

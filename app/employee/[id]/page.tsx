@@ -9,7 +9,7 @@ import { todayIso } from "@/lib/holidays";
 import { config } from "@/lib/config";
 import { isLeaveCounted } from "@/lib/leave-adjustments";
 import { isTakenYtd, reportingFrom } from "@/lib/reporting";
-import { requireUser, scopeRequests } from "@/lib/auth";
+import { canViewFinance, requireUser, scopeRequests } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -79,7 +79,7 @@ export default async function EmployeeProfilePage({
       upcoming={upcoming}
       accruedLiabilityR={accruedLiabilityR}
       ytdCostR={ytdCostR}
-      canViewFinance={user.role === "admin" || user.role === "cfo"}
+      canViewFinance={canViewFinance(user)}
       canAdjustLeave={user.role === "admin"}
     />
   );

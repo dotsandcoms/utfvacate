@@ -41,10 +41,10 @@ Opens at http://localhost:3000 — runs on **built-in mock data** until Supabase
 
 ## Access control
 
-- **Administrator** — full access and user administration.
-- **CFO / Finance** — full operational and payroll access.
-- **Department manager** — read-only data scoped to the assigned department;
-  no payroll or user administration access.
+- **Administrator** — full access and user administration, including leave-value figures.
+- **CFO / Finance** — operational, payroll and leave-value access.
+- **Department manager** — dashboard and leave data for one or more assigned
+  departments; no payroll, leave-value figures or user administration.
 
 All pages and APIs validate the Supabase session on the server. Administrators
 can invite, assign and revoke users from **User Access** in the dashboard.

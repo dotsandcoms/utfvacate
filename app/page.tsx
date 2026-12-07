@@ -35,7 +35,7 @@ import {
   reportingFrom,
   reportingWindowLabel,
 } from "@/lib/reporting";
-import { requireUser, scopeRequests } from "@/lib/auth";
+import { canViewFinance, requireUser, scopeRequests } from "@/lib/auth";
 import { LeaveType } from "@/lib/types";
 
 const DASHBOARD_LEAVE_TYPES: LeaveType[] = [
@@ -165,6 +165,7 @@ export default async function DashboardPage({
 
   const departmentCount = new Set(employees.map((e) => e.department)).size;
 
+  const showFinance = canViewFinance(user);
   const heroStats: { label: string; value: string; href?: string }[] = [
     { label: "Total employees", value: String(employees.length) },
     {
@@ -177,11 +178,13 @@ export default async function DashboardPage({
       value: String(awaitingApproval.length),
       href: "/register",
     },
-    {
-      label: "Awaiting payroll",
-      value: String(pendingSync.length),
-      href: "/exports",
-    },
+    ...(showFinance
+      ? [{
+          label: "Awaiting payroll",
+          value: String(pendingSync.length),
+          href: "/exports",
+        }]
+      : []),
     { label: "Days taken YTD", value: String(daysYtd) },
   ];
 
@@ -267,7 +270,7 @@ export default async function DashboardPage({
             >
               <BalanceExportButton />
             </Suspense>
-            {(user.role === "admin" || user.role === "cfo") && <NotificationBell />}
+            {showFinance && <NotificationBell />}
           </div>
         </div>
       </header>
@@ -279,7 +282,7 @@ export default async function DashboardPage({
         animationOrder={0}
         contentClassName=""
       >
-        <div className="grid grid-cols-2 divide-x-0 divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:grid-cols-6">
+        <div className={`grid grid-cols-2 divide-x-0 divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0 ${showFinance ? "lg:grid-cols-6" : "lg:grid-cols-5"}`}>
           {heroStats.map((s) => {
             const inner = (
               <div className="px-5 py-4">
@@ -302,7 +305,7 @@ export default async function DashboardPage({
         </div>
       </DashboardAccordion>
 
-      {(user.role === "admin" || user.role === "cfo") && <DashboardAccordion
+      {showFinance && <DashboardAccordion
         id="finance"
         title="Leave value"
         description="Annual balances and leave costs using supplied day rates"

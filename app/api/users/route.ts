@@ -3,6 +3,9 @@ import { createAdminSupabaseClient } from "@/lib/supabase/server";
 import { authorizeApi, rejectCrossOrigin } from "@/lib/security";
 import type { AppRole } from "@/lib/auth";
 import { invitationError } from "@/lib/invitation-errors";
+import { getEmployees } from "@/lib/data";
+import { mergeAvailableDepartments, normalizeDepartments } from "@/lib/user-departments";
+import { activeEmployees } from "@/lib/utils";
 
 const ROLES = new Set<AppRole>(["admin", "cfo", "department_manager"]);
 
@@ -14,16 +17,57 @@ function validEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254;
 }
 
+function profileDepartments(profile: {
+  departments?: string[] | null;
+  department?: string | null;
+}): string[] {
+  if (Array.isArray(profile.departments) && profile.departments.length > 0) {
+    return normalizeDepartments(profile.departments);
+  }
+  return normalizeDepartments(profile.department);
+}
+
+async function availableDepartments() {
+  const employees = activeEmployees(await getEmployees());
+  const live = employees.map((employee) => employee.department).filter(Boolean);
+  return mergeAvailableDepartments(live);
+}
+
+function accessDepartments(role: AppRole, value: unknown, available: string[]) {
+  if (role !== "department_manager") return [] as string[];
+  return normalizeDepartments(value, available);
+}
+
 export async function GET() {
   const auth = await authorizeApi(["admin"]);
   if (auth.response) return auth.response;
 
   const admin = createAdminSupabaseClient();
-  const [{ data: authData, error: authError }, { data: profiles, error: profileError }] =
-    await Promise.all([
-      admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
-      admin.from("app_users").select("user_id,email,full_name,role,department,active,created_at"),
-    ]);
+  const departments = await availableDepartments();
+  const [{ data: authData, error: authError }, profilesResult] = await Promise.all([
+    admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+    admin.from("app_users").select("user_id,email,full_name,role,department,departments,active,created_at"),
+  ]);
+
+  let profiles: Array<{
+    user_id: string;
+    email: string;
+    full_name: string | null;
+    role: string;
+    department: string | null;
+    departments?: string[] | null;
+    active: boolean;
+    created_at: string;
+  }> | null = profilesResult.data;
+  let profileError = profilesResult.error;
+  if (profileError?.code === "42703") {
+    const legacy = await admin
+      .from("app_users")
+      .select("user_id,email,full_name,role,department,active,created_at");
+    profiles = legacy.data;
+    profileError = legacy.error;
+  }
+
   if (authError || profileError) {
     return NextResponse.json({ error: "Unable to load users" }, { status: 500 });
   }
@@ -31,19 +75,24 @@ export async function GET() {
   const profilesById = new Map((profiles ?? []).map((profile) => [profile.user_id, profile]));
   const users = authData.users.map((user) => {
     const profile = profilesById.get(user.id);
+    const assigned = profile ? profileDepartments(profile) : [];
     return {
       id: user.id,
       email: user.email ?? profile?.email ?? "",
       name: profile?.full_name ?? user.user_metadata?.full_name ?? "",
       role: profile?.role ?? null,
-      department: profile?.department ?? null,
+      department: assigned[0] ?? null,
+      departments: assigned,
       active: profile?.active === true,
       invitedAt: user.invited_at ?? null,
       lastSignInAt: user.last_sign_in_at ?? null,
       createdAt: profile?.created_at ?? user.created_at,
     };
   });
-  return NextResponse.json(users.sort((a, b) => a.email.localeCompare(b.email)));
+  return NextResponse.json({
+    departments,
+    users: users.sort((a, b) => a.email.localeCompare(b.email)),
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -56,12 +105,13 @@ export async function POST(request: NextRequest) {
   const email = cleanText(body?.email, 254).toLowerCase();
   const name = cleanText(body?.name, 120);
   const role = cleanText(body?.role, 40) as AppRole;
-  const department = cleanText(body?.department, 120) || null;
+  const available = await availableDepartments();
+  const departments = accessDepartments(role, body?.departments ?? body?.department, available);
   if (!validEmail(email) || !ROLES.has(role)) {
     return NextResponse.json({ error: "A valid email and role are required" }, { status: 400 });
   }
-  if (role === "department_manager" && !department) {
-    return NextResponse.json({ error: "Department managers require a department" }, { status: 400 });
+  if (role === "department_manager" && departments.length === 0) {
+    return NextResponse.json({ error: "Department managers require at least one department" }, { status: 400 });
   }
 
   const admin = createAdminSupabaseClient();
@@ -85,16 +135,32 @@ export async function POST(request: NextRequest) {
     user = data.user;
   }
 
-  const { error: profileError } = await admin.from("app_users").upsert({
+  const profile = {
     user_id: user.id,
     email,
     full_name: name || null,
     role,
-    department: role === "department_manager" ? department : null,
+    department: departments[0] ?? null,
+    departments,
     active: true,
     invited_by: auth.user!.id,
     updated_at: new Date().toISOString(),
-  });
+  };
+
+  let { error: profileError } = await admin.from("app_users").upsert(profile);
+  if (profileError?.code === "42703") {
+    const legacy = await admin.from("app_users").upsert({
+      user_id: profile.user_id,
+      email: profile.email,
+      full_name: profile.full_name,
+      role: profile.role,
+      department: profile.department,
+      active: profile.active,
+      invited_by: profile.invited_by,
+      updated_at: profile.updated_at,
+    });
+    profileError = legacy.error;
+  }
   if (profileError) {
     return NextResponse.json({ error: "Unable to save access profile" }, { status: 500 });
   }
@@ -112,7 +178,8 @@ export async function PATCH(request: NextRequest) {
   const email = cleanText(body?.email, 254).toLowerCase();
   const name = cleanText(body?.name, 120);
   const role = cleanText(body?.role, 40) as AppRole;
-  const department = cleanText(body?.department, 120) || null;
+  const available = await availableDepartments();
+  const departments = accessDepartments(role, body?.departments ?? body?.department, available);
   const active = body?.active;
   if (!userId || !validEmail(email) || !ROLES.has(role) || typeof active !== "boolean") {
     return NextResponse.json({ error: "Invalid access update" }, { status: 400 });
@@ -123,8 +190,8 @@ export async function PATCH(request: NextRequest) {
       { status: 400 }
     );
   }
-  if (role === "department_manager" && !department) {
-    return NextResponse.json({ error: "Department managers require a department" }, { status: 400 });
+  if (role === "department_manager" && departments.length === 0) {
+    return NextResponse.json({ error: "Department managers require at least one department" }, { status: 400 });
   }
 
   const admin = createAdminSupabaseClient();
@@ -154,21 +221,46 @@ export async function PATCH(request: NextRequest) {
   if (authUpdateError) {
     return NextResponse.json({ error: "Unable to update the user's sign-in details" }, { status: 400 });
   }
-  // Auth accounts created directly in Supabase may not yet have an app profile.
-  // Upsert creates that profile as well as updating existing access.
-  const { data: saved, error } = await admin
-    .from("app_users")
-    .upsert({
-      user_id: userId,
-      email,
-      full_name: name || null,
-      role,
-      department: role === "department_manager" ? department : null,
-      active,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "user_id" })
-    .select("user_id")
-    .single();
+
+  const profile = {
+    user_id: userId,
+    email,
+    full_name: name || null,
+    role,
+    department: departments[0] ?? null,
+    departments,
+    active,
+    updated_at: new Date().toISOString(),
+  };
+
+  let saved: { user_id: string } | null = null;
+  let error = null as { code?: string; message?: string } | null;
+  {
+    const result = await admin
+      .from("app_users")
+      .upsert(profile, { onConflict: "user_id" })
+      .select("user_id")
+      .single();
+    saved = result.data;
+    error = result.error;
+  }
+  if (error?.code === "42703") {
+    const legacy = await admin
+      .from("app_users")
+      .upsert({
+        user_id: profile.user_id,
+        email: profile.email,
+        full_name: profile.full_name,
+        role: profile.role,
+        department: profile.department,
+        active: profile.active,
+        updated_at: profile.updated_at,
+      }, { onConflict: "user_id" })
+      .select("user_id")
+      .single();
+    saved = legacy.data;
+    error = legacy.error;
+  }
   if (error || !saved) return NextResponse.json({ error: "Unable to save access profile" }, { status: 500 });
   return NextResponse.json({ ok: true });
 }

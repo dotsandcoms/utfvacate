@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { reportingFromLabel } from "@/lib/reporting";
-import type { CurrentUser } from "@/lib/auth";
+import { canViewFinance, type CurrentUser } from "@/lib/auth";
 import LogoMark from "./LogoMark";
 import NavigationFeedback from "./NavigationFeedback";
 import LogoutButton from "./LogoutButton";
@@ -45,7 +45,7 @@ export default function AppShell({
 
   const visibleNav = [
     ...nav.filter(
-      (item) => item.href !== "/exports" || user?.role === "admin" || user?.role === "cfo"
+      (item) => item.href !== "/exports" || (user ? canViewFinance(user) : false)
     ),
     ...(user?.role === "admin" ? [usersNav] : []),
   ];
