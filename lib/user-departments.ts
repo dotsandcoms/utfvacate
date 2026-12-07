@@ -1,5 +1,17 @@
 /** Org departments that must always appear in access pickers. */
-export const KNOWN_DEPARTMENTS = ["Property Manager"] as const;
+export const KNOWN_DEPARTMENTS = [
+  "Building Operations",
+  "Client Services",
+  "Directors",
+  "Finance",
+  "HR & Compliance",
+  "Internal Operations",
+  "Letting",
+  "Maintenance",
+  "Property Management",
+  "To confirm",
+  "Utilities",
+] as const;
 
 /** Union known departments with live employee departments for pickers. */
 export function mergeAvailableDepartments(live: readonly string[]): string[] {

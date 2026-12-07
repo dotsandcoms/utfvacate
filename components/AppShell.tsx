@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { reportingFromLabel } from "@/lib/reporting";
-import { canViewFinance, type CurrentUser } from "@/lib/auth";
+import { canViewFinance, type CurrentUser } from "@/lib/auth-access";
 import LogoMark from "./LogoMark";
 import NavigationFeedback from "./NavigationFeedback";
 import LogoutButton from "./LogoutButton";

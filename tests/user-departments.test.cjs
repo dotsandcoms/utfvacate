@@ -33,17 +33,20 @@ assert.equal(formatDepartments(['Ops', 'Finance', 'HR']), 'Ops +2 more');
 assert.equal(departmentIsAllowed('Ops', ['Finance', 'Ops']), true);
 assert.equal(departmentIsAllowed('HR', ['Finance', 'Ops']), false);
 assert.equal(departmentIsAllowed('Ops', []), false);
-assert.ok(KNOWN_DEPARTMENTS.includes('Property Manager'));
+assert.ok(KNOWN_DEPARTMENTS.includes('Property Management'));
+const merged = mergeAvailableDepartments(['Finance', 'Ops']);
+assert.ok(merged.includes('Finance'));
+assert.ok(merged.includes('Ops'));
+assert.ok(merged.includes('Property Management'));
+assert.ok(merged.includes('Building Operations'));
 assert.deepEqual(
-  mergeAvailableDepartments(['Finance', 'Ops']),
-  ['Finance', 'Ops', 'Property Manager']
-);
-assert.deepEqual(
-  mergeAvailableDepartments(['property manager', 'Finance']),
-  ['Finance', 'Property Manager']
+  mergeAvailableDepartments(['property management', 'Finance']).filter((name) =>
+    name.toLowerCase() === 'property management' || name === 'Finance'
+  ),
+  ['Finance', 'Property Management']
 );
 assert.equal(
-  normalizeDepartments(['Property Manager'], mergeAvailableDepartments(['Ops']))[0],
-  'Property Manager'
+  normalizeDepartments(['Property Management'], mergeAvailableDepartments(['Ops']))[0],
+  'Property Management'
 );
 console.log('User department access checks passed.');

@@ -74,27 +74,29 @@ export default function DepartmentMultiSelect({
         onClick={() => setOpen((current) => !current)}
         className="input-base mt-1.5 flex w-full items-center justify-between gap-2 px-3 py-2 text-left disabled:opacity-40"
       >
-        <span className={`truncate ${value.length ? "text-ink-900" : "text-slate-400"}`}>{summary}</span>
+        <span className={`min-w-0 flex-1 truncate ${value.length || allSelected ? "text-ink-900" : "text-slate-500"}`}>
+          {summary}
+        </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
-      {open && !disabled && (
+      {open && !disabled && departments.length > 0 && (
         <div
           id={listId}
           role="listbox"
           aria-multiselectable="true"
-          className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+          className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
         >
           <button
             type="button"
             role="option"
             aria-selected={allSelected}
             onClick={toggleAll}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-ink-900 hover:bg-slate-50"
+            className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-medium ${allSelected ? "bg-brand-600 text-white" : "text-ink-900 hover:bg-slate-50"}`}
           >
-            <span className={`inline-flex h-4 w-4 items-center justify-center rounded border ${allSelected ? "border-brand-600 bg-brand-600 text-white" : "border-slate-300 bg-white"}`}>
+            <span className={`inline-flex h-4 w-4 items-center justify-center rounded border ${allSelected ? "border-white/80 bg-white text-brand-700" : "border-slate-300 bg-white"}`}>
               {allSelected && <Check className="h-3 w-3" strokeWidth={2.5} aria-hidden="true" />}
             </span>
-            Select all
+            All departments
           </button>
           <div className="my-1 border-t border-slate-100" />
           {departments.map((department) => {
@@ -106,7 +108,7 @@ export default function DepartmentMultiSelect({
                 role="option"
                 aria-selected={checked}
                 onClick={() => toggle(department)}
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-ink-900 hover:bg-slate-50"
+                className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm ${checked ? "bg-brand-50 text-ink-900" : "text-ink-900 hover:bg-slate-50"}`}
               >
                 <span className={`inline-flex h-4 w-4 items-center justify-center rounded border ${checked ? "border-brand-600 bg-brand-600 text-white" : "border-slate-300 bg-white"}`}>
                   {checked && <Check className="h-3 w-3" strokeWidth={2.5} aria-hidden="true" />}

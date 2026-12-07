@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Check, Pencil, ShieldCheck, Trash2, UserPlus, X } from "lucide-react";
-import type { AppRole } from "@/lib/auth";
+import type { AppRole } from "@/lib/auth-access";
 import DepartmentMultiSelect from "@/components/DepartmentMultiSelect";
 import { formatDepartments } from "@/lib/user-departments";
 
@@ -41,18 +41,22 @@ export default function UserAccessManager({ currentUserId }: { currentUserId: st
     const response = await fetch("/api/users", { cache: "no-store" });
     if (response.ok) {
       const body = await response.json();
-      setDepartments(Array.isArray(body.departments) ? body.departments : []);
+      // New API returns { users, departments }; older array payloads are ignored safely.
+      const nextUsers = Array.isArray(body?.users)
+        ? body.users
+        : Array.isArray(body)
+          ? body
+          : [];
+      setDepartments(Array.isArray(body?.departments) ? body.departments : []);
       setUsers(
-        Array.isArray(body.users)
-          ? body.users.map((user: AccessUser) => ({
-              ...user,
-              departments: Array.isArray(user.departments)
-                ? user.departments
-                : user.department
-                  ? [user.department]
-                  : [],
-            }))
-          : []
+        nextUsers.map((user: AccessUser) => ({
+          ...user,
+          departments: Array.isArray(user.departments)
+            ? user.departments
+            : user.department
+              ? [user.department]
+              : [],
+        }))
       );
     } else setError("Unable to load user access");
     setLoading(false);

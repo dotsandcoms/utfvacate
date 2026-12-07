@@ -1,23 +1,18 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import {
+  canAccessPayroll,
+  canManageUsers,
+  canViewFinance,
+  type AppRole,
+  type CurrentUser,
+} from "./auth-access";
 import { createAdminSupabaseClient, createServerSupabaseClient } from "./supabase/server";
 import type { Employee, LeaveRequest } from "./types";
 import { departmentIsAllowed, normalizeDepartments } from "./user-departments";
 
-export type AppRole = "admin" | "cfo" | "department_manager";
-
-export interface CurrentUser {
-  id: string;
-  email: string;
-  name: string;
-  role: AppRole;
-  /** @deprecated Prefer departments. First assigned department for legacy callers. */
-  department: string | null;
-  /** Departments a manager may view. Empty for admin/CFO (organisation-wide). */
-  departments: string[];
-  active: boolean;
-  bootstrap: boolean;
-}
+export type { AppRole, CurrentUser };
+export { canAccessPayroll, canManageUsers, canViewFinance };
 
 const VALID_ROLES = new Set<AppRole>(["admin", "cfo", "department_manager"]);
 
@@ -133,19 +128,6 @@ export async function requireUser(roles?: readonly AppRole[]) {
   if (!user.active) redirect("/unauthorized");
   if (roles && !roles.includes(user.role)) redirect("/unauthorized");
   return user;
-}
-
-/** Finance figures, payroll exports and day-rate values. */
-export function canAccessPayroll(user: CurrentUser) {
-  return user.role === "admin" || user.role === "cfo";
-}
-
-export function canViewFinance(user: CurrentUser) {
-  return canAccessPayroll(user);
-}
-
-export function canManageUsers(user: CurrentUser) {
-  return user.role === "admin";
 }
 
 export function scopeEmployees(user: CurrentUser, employees: Employee[]) {
