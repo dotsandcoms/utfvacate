@@ -183,7 +183,7 @@ export default function UserAccessManager({ currentUserId }: { currentUserId: st
 
   return (
     <div className="space-y-5">
-      <form onSubmit={invite} className="panel panel-pad grid gap-4 lg:grid-cols-[1.1fr_1.2fr_1fr_1.3fr_auto] lg:items-end">
+      <form onSubmit={invite} className="panel panel-pad relative z-20 grid gap-4 lg:grid-cols-[1.1fr_1.2fr_1fr_1.3fr_auto] lg:items-end">
         <div>
           <label htmlFor="access-name" className="text-sm font-medium text-ink-900">Name</label>
           <input id="access-name" name="name" className="input-base mt-1.5 px-3 py-2" maxLength={120} />
@@ -208,7 +208,7 @@ export default function UserAccessManager({ currentUserId }: { currentUserId: st
             {Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </div>
-        <div>
+        <div className="relative z-30">
           <label id="access-department-label" htmlFor="access-department" className="text-sm font-medium text-ink-900">Departments</label>
           <DepartmentMultiSelect
             id="access-department"
